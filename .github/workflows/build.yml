@@ -1,0 +1,46 @@
+name: Build downloadable ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build solution
+        run: dotnet build D365FOMetadataExporter.sln --configuration Release
+
+      - name: Package Windows x64 build
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP 'D365FOMetadataExporter-win-x64'
+          New-Item -ItemType Directory -Path $package | Out-Null
+          Copy-Item -Path 'src\D365FOMetadataExporter.Cli\bin\Release\net472\*' -Destination $package -Recurse
+          Copy-Item -LiteralPath 'LICENSE', 'README.md' -Destination $package
+          Copy-Item -LiteralPath 'config', 'docs' -Destination $package -Recurse
+          & (Join-Path $package 'D365FOMetadataExporter.Cli.exe') --help
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged CLI startup failed.' }
+          $archive = Join-Path $env:RUNNER_TEMP 'D365FOMetadataExporter-win-x64.zip'
+          Compress-Archive -Path "$package\*" -DestinationPath $archive
+
+      - name: Upload downloadable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: D365FOMetadataExporter-win-x64
+          path: ${{ runner.temp }}\D365FOMetadataExporter-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14

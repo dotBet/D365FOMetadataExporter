@@ -77,6 +77,20 @@ The CLI prints the staging path; remove failed staging directories or old backup
 manually only after inspecting them. Exports should not run concurrently against
 the same output path.
 
+### Download a GitHub build
+
+After pushing the workflow to the default branch, open **Actions > Build
+downloadable ZIP > Run workflow** and select the branch to build.
+The Windows runner builds the solution in Release mode and uploads
+`D365FOMetadataExporter-win-x64` under the completed run's **Artifacts**.
+Download the artifact, extract the contained ZIP, and keep the entire application
+directory together. It includes the CLI, library, dependencies, configuration,
+documentation and project license.
+
+This is a manually requested build artifact, retained for 14 days, not a GitHub
+release or pre-release. It does not run tests or validate real D365FO metadata.
+The .NET Framework and native-runtime prerequisites above still apply.
+
 ## Library
 
 Reference `src\D365FOMetadataExporter\D365FOMetadataExporter.csproj` from an x64
