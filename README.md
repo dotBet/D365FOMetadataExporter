@@ -221,3 +221,9 @@ VM before relying on real-world AOT coverage.
 Exported files may contain proprietary source code and embedded secrets. Keep
 exports out of source control and restrict access appropriately; nothing is uploaded
 by the exporter.
+
+## License
+
+This project is licensed under the [Apache License 2.0](LICENSE).
+Exported D365FO metadata and third-party dependencies remain subject to their own
+licenses and applicable distribution requirements.
