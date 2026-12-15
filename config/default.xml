@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<export version="1" profile="d365fo-design-time">
+  <exclude pattern="(^|/)(bin|obj|XppMetadata)(/|$)|\.(dll|exe|pdb|netmodule|winmd)$" />
+  <discover pattern="^(?&lt;package&gt;[^/]+)/(?&lt;type&gt;Descriptor)/(?&lt;model&gt;[^/]+)\.xml$" />
+  <discover pattern="^(?&lt;package&gt;[^/]+)/(?&lt;model&gt;[^/]+)/(?&lt;type&gt;Ax[^/]+)/.+$" />
+  <discover pattern="^(?&lt;package&gt;[^/]+)/(?&lt;model&gt;[^/]+)/(?&lt;type&gt;LabelResources|Resources)/.+$" />
+  <dataset name="models" type="^Descriptor$" select="/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="layer" select="*[local-name()='Layer']" />
+    <column name="publisher" select="*[local-name()='Publisher']" />
+    <column name="model_id" select="*[local-name()='Id']" type="long" />
+  </dataset>
+  <dataset name="tables" type="^AxTable(Extension)?$" select="/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="label" select="*[local-name()='Label']" />
+    <column name="table_type" select="*[local-name()='TableType']" />
+    <column name="save_data_per_company" select="*[local-name()='SaveDataPerCompany']" type="bool" />
+    <column name="extends" select="*[local-name()='Extends']" />
+  </dataset>
+  <dataset name="fields" type="^Ax(Table|View|DataEntityView)(Extension)?$" select="/*/*[local-name()='Fields']/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="extended_data_type" select="*[local-name()='ExtendedDataType']" />
+    <column name="enum_type" select="*[local-name()='EnumType']" />
+    <column name="label" select="*[local-name()='Label']" />
+    <column name="mandatory" select="*[local-name()='Mandatory']" type="bool" />
+    <column name="string_size" select="*[local-name()='StringSize']" type="long" />
+    <column name="field_type" select="@*[local-name()='type']" />
+  </dataset>
+  <dataset name="relations" type="^Ax(Table|View|DataEntityView)(Extension)?$" select="/*/*[local-name()='Relations']/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="related_table" select="*[local-name()='RelatedTable']" />
+    <column name="cardinality" select="*[local-name()='Cardinality']" />
+    <column name="relationship_type" select="*[local-name()='RelationshipType']" />
+  </dataset>
+  <dataset name="relation_constraints" type="^Ax(Table|View|DataEntityView)(Extension)?$" select="/*/*[local-name()='Relations']/*/*[local-name()='Constraints']/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="field" select="*[local-name()='Field']" />
+    <column name="related_field" select="*[local-name()='RelatedField']" />
+    <column name="value" select="*[local-name()='Value']" />
+  </dataset>
+  <dataset name="indexes" type="^AxTable(Extension)?$" select="/*/*[local-name()='Indexes']/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="allow_duplicates" select="*[local-name()='AllowDuplicates']" type="bool" />
+    <column name="alternate_key" select="*[local-name()='AlternateKey']" type="bool" />
+  </dataset>
+  <dataset name="index_fields" type="^AxTable(Extension)?$" select="/*/*[local-name()='Indexes']/*/*[local-name()='Fields']/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="data_field" select="*[local-name()='DataField']" />
+  </dataset>
+  <dataset name="views" type="^AxView(Extension)?$" select="/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="label" select="*[local-name()='Label']" />
+  </dataset>
+  <dataset name="data_entities" type="^AxDataEntityView(Extension)?$" select="/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="public_entity_name" select="*[local-name()='PublicEntityName']" />
+    <column name="public_collection_name" select="*[local-name()='PublicCollectionName']" />
+    <column name="is_public" select="*[local-name()='IsPublic']" type="bool" />
+  </dataset>
+  <dataset name="classes" type="^AxClass$" select="/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="declaration" select="*[local-name()='SourceCode']/*[local-name()='Declaration']" />
+  </dataset>
+  <dataset name="methods" type="^Ax(Table|View|DataEntityView|Class|Form)(Extension)?$" select="//*[local-name()='Methods']/*[local-name()='Method']">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="source" select="*[local-name()='Source']" />
+  </dataset>
+  <dataset name="forms" type="^AxForm(Extension)?$" select="/*">
+    <column name="name" select="*[local-name()='Name']" />
+  </dataset>
+  <dataset name="form_controls" type="^AxForm(Extension)?$" select="//*[local-name()='Controls']/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="control_type" select="@*[local-name()='type']" />
+    <column name="data_source" select="*[local-name()='DataSource']" />
+    <column name="data_field" select="*[local-name()='DataField']" />
+    <column name="label" select="*[local-name()='Label']" />
+  </dataset>
+  <dataset name="data_sources" type="^Ax(Form|View|DataEntityView)(Extension)?$" select="//*[local-name()='DataSources']/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="table_name" select="*[local-name()='Table']" />
+    <column name="join_source" select="*[local-name()='JoinSource']" />
+  </dataset>
+  <dataset name="edts" type="^AxEdt.*$" select="/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="extends" select="*[local-name()='Extends']" />
+    <column name="label" select="*[local-name()='Label']" />
+    <column name="string_size" select="*[local-name()='StringSize']" type="long" />
+    <column name="enum_type" select="*[local-name()='EnumType']" />
+  </dataset>
+  <dataset name="enums" type="^AxEnum(Extension)?$" select="/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="label" select="*[local-name()='Label']" />
+    <column name="is_extensible" select="*[local-name()='IsExtensible']" type="bool" />
+  </dataset>
+  <dataset name="enum_values" type="^AxEnum(Extension)?$" select="/*/*[local-name()='EnumValues']/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="label" select="*[local-name()='Label']" />
+    <column name="value" select="*[local-name()='Value']" type="long" />
+  </dataset>
+  <dataset name="security" type="^AxSecurity.*$" select="/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="label" select="*[local-name()='Label']" />
+    <column name="description" select="*[local-name()='Description']" />
+  </dataset>
+  <dataset name="security_references" type="^AxSecurity.*$" select="//*[local-name()='Privileges' or local-name()='Duties' or local-name()='Roles' or local-name()='EntryPoints' or local-name()='Permissions']/*">
+    <column name="name" select="*[local-name()='Name']" />
+    <column name="object_name" select="*[local-name()='ObjectName']" />
+    <column name="access_level" select="*[local-name()='AccessLevel']" />
+  </dataset>
+</export>

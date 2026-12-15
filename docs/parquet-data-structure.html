@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D365FO Parquet data structure</title>
+<style>
+  :root { color-scheme: light; font-family: system-ui, sans-serif; color: #17283b; background: #f2f5f9; }
+  body { margin: 0; }
+  main { max-width: 1250px; margin: auto; padding: 28px; }
+  h1 { margin-bottom: 8px; }
+  p { line-height: 1.6; }
+  .note { background: #fff5d9; border-left: 4px solid #a66b00; padding: 12px 18px; }
+  .diagram { background: white; border: 1px solid #ccd6e2; border-radius: 10px; overflow: auto; }
+  svg { display: block; width: 100%; min-width: 800px; }
+  svg text { font: 15px system-ui, sans-serif; fill: #17283b; }
+  svg .heading { font-size: 19px; font-weight: bold; }
+  svg .small { font-size: 13px; }
+  svg .box { fill: #edf5ff; stroke: #2764a1; stroke-width: 2; }
+  svg .typed { fill: #edfaf4; stroke: #247653; stroke-width: 2; }
+  svg .edge { fill: none; stroke: #506881; stroke-width: 2; marker-end: url(#arrow); }
+  label { display: block; margin: 24px 0 8px; font-weight: bold; }
+  input { padding: 12px; width: min(480px, 90%); border: 1px solid #70859a; border-radius: 5px; font: inherit; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+  article { background: white; border: 1px solid #ccd6e2; border-top: 5px solid #247653; border-radius: 8px; overflow: hidden; }
+  article.core { border-top-color: #2764a1; }
+  article h3 { padding: 14px 16px 0; margin: 0; font: bold 17px ui-monospace, monospace; overflow-wrap: anywhere; }
+  article p { margin: 8px 16px 12px; font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 6px 16px; text-align: left; border-top: 1px solid #e5ebf1; }
+  td:first-child { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+  td:last-child { white-space: nowrap; }
+  tr.shared { background: #edf5ff; }
+  tr.raw { background: #fff8e8; }
+  [hidden] { display: none !important; }
+  code { font-family: ui-monospace, monospace; }
+  footer { margin: 28px 0; font-size: 14px; }
+  @media print { input, label { display: none; } main { padding: 0; } article { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>D365FO Parquet data structure</h1>
+<p>Schema version 1 &middot; Default profile &middot; <strong id="total"></strong> possible Parquet files.
+This is a file/schema visualization, not an application architecture diagram.</p>
+<p class="note">Files are created lazily, only when the exporter creates their dataset.
+Custom XML profiles can change the typed datasets and columns. The actual export's
+<code>manifest.xml</code> is the authoritative catalog. Relationships below are logical joins,
+not foreign-key constraints enforced by Parquet.</p>
+
+<h2>How the records connect</h2>
+<div class="diagram">
+<svg viewBox="0 0 1200 560" role="img" aria-labelledby="diagram-title diagram-description">
+<title id="diagram-title">Parquet record relationships</title>
+<desc id="diagram-description">Each artifact can have zero or more binary chunks and XML nodes.
+Typed rows refer to one artifact and one XML node. XML parent IDs reference another XML node,
+or the artifact for a root node. Typed parents can be generic collection nodes.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6 Z" fill="#506881"/></marker></defs>
+<rect class="box" x="35" y="150" width="310" height="185" rx="8"/>
+<text class="heading" x="55" y="180">artifacts.parquet</text>
+<text x="55" y="210">One row per preserved source file</text>
+<text x="55" y="240">artifact_id: source-path SHA-256</text>
+<text x="55" y="267">package / model / artifact_type</text>
+<text x="55" y="294">byte_length / chunk_count / sha256</text>
+
+<rect class="box" x="465" y="25" width="335" height="150" rx="8"/>
+<text class="heading" x="485" y="57">artifact_chunks.parquet</text>
+<text x="485" y="87">artifact_id + chunk_index: logical key</text>
+<text x="485" y="115">content: original binary bytes</text>
+<text class="small" x="485" y="143">Up to 64 KiB/chunk; empty file = 0 chunks</text>
+<path class="edge" d="M345,185 L395,185 L395,100 L465,100"/>
+<text class="small" x="356" y="210">1 artifact : 0..N chunks</text>
+
+<rect class="box" x="465" y="240" width="335" height="190" rx="8"/>
+<text class="heading" x="485" y="272">xml_nodes.parquet</text>
+<text x="485" y="302">One row per parsed XML element</text>
+<text x="485" y="330">artifact_id / node_id / parent_id</text>
+<text x="485" y="358">node_path / ordinal / expanded_name</text>
+<text x="485" y="386">leaf_value: null for non-leaf elements</text>
+<path class="edge" d="M345,305 L405,305 L405,335 L465,335"/>
+<text class="small" x="348" y="455">1 artifact : 0..N nodes</text>
+<path class="edge" d="M560,430 L560,485 L740,485 L740,430"/>
+<text class="small" x="485" y="516">parent_id: parent node; root parent = artifact_id</text>
+
+<rect class="typed" x="880" y="240" width="285" height="190" rx="8"/>
+<text class="heading" x="900" y="272">Each typed dataset</text>
+<text x="900" y="302">artifact_id / node_id / parent_id</text>
+<text x="900" y="330">node_path / ordinal</text>
+<text x="900" y="358">Configured analytical columns</text>
+<text x="900" y="386">bool / long + lexical *_raw</text>
+<path class="edge" d="M800,335 L880,335"/>
+<text class="small" x="812" y="305">node_id</text>
+<path class="edge" d="M190,150 L190,10 L1020,10 L1020,240"/>
+<text class="small" x="880" y="44">artifact_id joins to artifacts</text>
+<text class="small" x="870" y="462">A node can appear in multiple typed datasets.</text>
+</svg>
+</div>
+
+<h2>Join rules and boundaries</h2>
+<ul>
+<li>Join all datasets to <code>artifacts</code> using <code>artifact_id</code>; do not join by object name alone.</li>
+<li>Join typed rows to <code>xml_nodes</code> on <code>artifact_id</code> and <code>node_id</code>.</li>
+<li><code>parent_id</code> describes XML ancestry, not necessarily a row in another typed file.
+For example, a field's parent is usually the generic <code>Fields</code> collection node, not a <code>tables</code> row.</li>
+<li>Chunk order is <code>chunk_index</code>; sibling order is <code>ordinal</code>.
+Physical Parquet row order is not a contract.</li>
+<li>Root XML nodes use the artifact ID as parent. Node IDs use positional paths;
+inserting siblings can change them.</li>
+<li>Extensions and duplicate names remain separate artifacts. Name-valued columns such as
+<code>related_table</code>, <code>extended_data_type</code> and <code>join_source</code>
+are raw references, not resolved foreign keys.</li>
+<li>Labels, resources, unknown properties and unknown types are preserved through artifacts/chunks.
+Typed tables are selective projections, not a complete effective AOT schema.</li>
+</ul>
+
+<h2>Complete default file and column catalog</h2>
+<p>Blue rows are the five shared identity/ancestry columns in every typed file.
+Yellow rows retain original lexical values for nullable boolean/int64 columns.
+String and binary columns can be nullable at the Parquet level; a required logical
+identifier is not a database-enforced primary key.</p>
+<label for="filter">Filter files or column names</label>
+<input id="filter" type="search" placeholder="Try fields, source, security, or _raw">
+<p id="visible" aria-live="polite"></p>
+<div id="catalog" class="grid"></div>
+<noscript><p>Enable JavaScript to display the complete column catalog. The relationship
+diagram above remains visible without JavaScript. No network requests are made by this page.</p></noscript>
+<footer>Source: <a href="../config/default.xml">default.xml</a> and
+<a href="../src/D365FOMetadataExporter/MetadataExporter.cs">MetadataExporter.cs</a>.
+See <a href="../README.md">README</a> for output behavior and
+<a href="real-d365fo-validation.md">real D365FO validation</a> for data verification.</footer>
+</main>
+<script id="schema" type="application/json">
+{
+  "shared": [
+    ["artifact_id", "string"], ["node_id", "string"], ["parent_id", "string"],
+    ["node_path", "string"], ["ordinal", "int64"]
+  ],
+  "core": [
+    {"name":"artifacts","description":"One record per non-excluded source file. Logical key: artifact_id; source_path is unique within an export.","columns":[["artifact_id","string"],["package","string"],["model","string"],["artifact_type","string"],["name","string"],["source_path","string"],["byte_length","int64"],["chunk_count","int64"],["sha256","string"]]},
+    {"name":"artifact_chunks","description":"Binary reconstruction. Logical key: artifact_id + chunk_index. Original bytes, including XML, source, labels and resources.","columns":[["artifact_id","string"],["chunk_index","int64"],["content","binary"]]},
+    {"name":"xml_nodes","description":"Parsed XML elements only. Logical key: artifact_id + node_id. Attributes/comments/encoding remain authoritative in original bytes.","columns":[["artifact_id","string"],["node_id","string"],["parent_id","string"],["node_path","string"],["ordinal","int64"],["expanded_name","string"],["leaf_value","string"]]}
+  ],
+  "typed": [
+    {"name":"models","description":"Model descriptor roots; layer is explicit, not inferred.","columns":[["name","string"],["layer","string"],["publisher","string"],["model_id","int64?"]]},
+    {"name":"tables","description":"Raw table or table-extension roots.","columns":[["name","string"],["label","string"],["table_type","string"],["save_data_per_company","bool?"],["extends","string"]]},
+    {"name":"fields","description":"Fields of tables, views, data entities and their extensions.","columns":[["name","string"],["extended_data_type","string"],["enum_type","string"],["label","string"],["mandatory","bool?"],["string_size","int64?"],["field_type","string"]]},
+    {"name":"relations","description":"Relations of tables, views, data entities and their extensions.","columns":[["name","string"],["related_table","string"],["cardinality","string"],["relationship_type","string"]]},
+    {"name":"relation_constraints","description":"Children of relation Constraints collections.","columns":[["name","string"],["field","string"],["related_field","string"],["value","string"]]},
+    {"name":"indexes","description":"Table and table-extension index definitions.","columns":[["name","string"],["allow_duplicates","bool?"],["alternate_key","bool?"]]},
+    {"name":"index_fields","description":"Children of index Fields collections.","columns":[["name","string"],["data_field","string"]]},
+    {"name":"views","description":"View and view-extension roots.","columns":[["name","string"],["label","string"]]},
+    {"name":"data_entities","description":"Data entity view and extension roots.","columns":[["name","string"],["public_entity_name","string"],["public_collection_name","string"],["is_public","bool?"]]},
+    {"name":"classes","description":"AxClass roots, including source declaration when present.","columns":[["name","string"],["declaration","string"]]},
+    {"name":"methods","description":"Method elements in Methods collections of tables, views, data entities, classes and forms.","columns":[["name","string"],["source","string"]]},
+    {"name":"forms","description":"Form and form-extension roots.","columns":[["name","string"]]},
+    {"name":"form_controls","description":"Nested Controls collection children in forms and extensions.","columns":[["name","string"],["control_type","string"],["data_source","string"],["data_field","string"],["label","string"]]},
+    {"name":"data_sources","description":"DataSources collection children in forms, views, data entities and extensions.","columns":[["name","string"],["table_name","string"],["join_source","string"]]},
+    {"name":"edts","description":"AxEdt-prefixed artifact roots; explicit inheritance and type properties.","columns":[["name","string"],["extends","string"],["label","string"],["string_size","int64?"],["enum_type","string"]]},
+    {"name":"enums","description":"Enum and enum-extension roots.","columns":[["name","string"],["label","string"],["is_extensible","bool?"]]},
+    {"name":"enum_values","description":"Children of EnumValues collections; absent values remain null.","columns":[["name","string"],["label","string"],["value","int64?"]]},
+    {"name":"security","description":"AxSecurity-prefixed roots: roles, duties, privileges and other variants.","columns":[["name","string"],["label","string"],["description","string"]]},
+    {"name":"security_references","description":"Children of Privileges, Duties, Roles, EntryPoints and Permissions collections.","columns":[["name","string"],["object_name","string"],["access_level","string"]]}
+  ]
+}
+</script>
+<script>
+  "use strict";
+  const schema = JSON.parse(document.getElementById("schema").textContent);
+  const catalog = document.getElementById("catalog");
+  const datasets = [...schema.core.map(dataset => ({ ...dataset, core: true })), ...schema.typed];
+  document.getElementById("total").textContent = datasets.length;
+  for (const dataset of datasets) {
+    const card = document.createElement("article");
+    card.dataset.name = dataset.name;
+    if (dataset.core) card.className = "core";
+    const title = document.createElement("h3");
+    title.textContent = dataset.name + ".parquet";
+    const description = document.createElement("p");
+    description.textContent = dataset.description;
+    card.append(title, description);
+    const table = document.createElement("table");
+    const head = document.createElement("thead");
+    const heading = document.createElement("tr");
+    for (const text of ["Column", "Type"]) {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = text;
+      heading.append(cell);
+    }
+    head.append(heading);
+    table.append(head);
+    const body = document.createElement("tbody");
+    const columns = dataset.core ? dataset.columns : [...schema.shared, ...dataset.columns];
+    for (const [index, [name, type]] of columns.entries()) {
+      const add = (columnName, columnType, className) => {
+        const row = document.createElement("tr");
+        row.className = className;
+        for (const text of [columnName, columnType]) {
+          const cell = document.createElement("td");
+          cell.textContent = text;
+          row.append(cell);
+        }
+        body.append(row);
+      };
+      add(name, type, !dataset.core && index < schema.shared.length ? "shared" : "");
+      if (type.endsWith("?")) add(name + "_raw", "string", "raw");
+    }
+    table.append(body);
+    card.append(table);
+    catalog.append(card);
+  }
+  const filter = document.getElementById("filter");
+  function update() {
+    let count = 0;
+    for (const card of catalog.children) {
+      card.hidden = !card.textContent.toLowerCase().includes(filter.value.toLowerCase().trim());
+      if (!card.hidden) count++;
+    }
+    document.getElementById("visible").textContent = `${count} of ${datasets.length} files shown`;
+  }
+  filter.addEventListener("input", update);
+  update();
+</script>
+</body>
+</html>

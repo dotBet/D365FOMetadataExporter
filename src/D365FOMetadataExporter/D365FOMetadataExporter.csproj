@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ParquetSharp" Version="26.0.0" />
+    <Reference Include="System.Xml.Linq" />
+    <EmbeddedResource Include="..\..\config\default.xml" Link="default.xml" />
+  </ItemGroup>
+
+</Project>
