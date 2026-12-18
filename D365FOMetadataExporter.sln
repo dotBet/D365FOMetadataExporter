@@ -13,6 +13,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "D365FOMetadataExporter.Tests", "tests\D365FOMetadataExporter.Tests\D365FOMetadataExporter.Tests.csproj", "{73D8D647-D4D7-42C6-972D-E56EF5B4EF66}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "benchmarks", "benchmarks", "{66320409-64EC-F7C5-3DEF-65E7510DAAD1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "D365FOMetadataExporter.Benchmarks", "benchmarks\D365FOMetadataExporter.Benchmarks\D365FOMetadataExporter.Benchmarks.csproj", "{27FC07BC-0752-4002-B727-2077012ED7FF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -59,6 +63,18 @@ Global
 		{73D8D647-D4D7-42C6-972D-E56EF5B4EF66}.Release|x64.Build.0 = Release|Any CPU
 		{73D8D647-D4D7-42C6-972D-E56EF5B4EF66}.Release|x86.ActiveCfg = Release|Any CPU
 		{73D8D647-D4D7-42C6-972D-E56EF5B4EF66}.Release|x86.Build.0 = Release|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Debug|x64.Build.0 = Debug|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Debug|x86.Build.0 = Debug|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Release|x64.ActiveCfg = Release|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Release|x64.Build.0 = Release|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Release|x86.ActiveCfg = Release|Any CPU
+		{27FC07BC-0752-4002-B727-2077012ED7FF}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -67,5 +83,6 @@ Global
 		{0DA862BA-2426-49E0-8D35-D45394B85CAB} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{F1725C19-3736-45A1-9A97-682B22C3D83B} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{73D8D647-D4D7-42C6-972D-E56EF5B4EF66} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{27FC07BC-0752-4002-B727-2077012ED7FF} = {66320409-64EC-F7C5-3DEF-65E7510DAAD1}
 	EndGlobalSection
 EndGlobal

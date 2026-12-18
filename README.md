@@ -46,12 +46,20 @@ not just the executable. Its native library may require the Microsoft Visual C++
 ```powershell
 dotnet build D365FOMetadataExporter.sln -c Release
 dotnet test tests\D365FOMetadataExporter.Tests\D365FOMetadataExporter.Tests.csproj -c Release
+dotnet run --project benchmarks\D365FOMetadataExporter.Benchmarks\D365FOMetadataExporter.Benchmarks.csproj -c Release -- --filter "*ExportBenchmarks*" --job Dry
 
 & .\src\D365FOMetadataExporter.Cli\bin\Release\net472\D365FOMetadataExporter.Cli.exe `
   --input 'K:\AOSService\PackagesLocalDirectory' `
   --output 'C:\Exports\Metadata' `
   --config '.\config\default.xml'
 ```
+
+The benchmark project measures end-to-end export time and managed allocations for
+many small XML files, one large XML file, and raw binary resources. The `Dry` job
+above is a smoke check; omit `--job Dry` for BenchmarkDotNet's normal measurement
+run. Setup and output cleanup are excluded from measured iterations. Results are
+written under `BenchmarkDotNet.Artifacts\`; synthetic workloads are comparative
+signals, not a substitute for benchmarking an authorized package-tree snapshot.
 
 Omit `--config` to use the embedded default profile. `--help` lists the options.
 Input and output must not overlap. Root paths and reparse-point ancestors are
@@ -117,6 +125,15 @@ write errors throw; callers must surface them. Progress callbacks run synchronou
 `config\default.xml` is both the editable example and the embedded default. A custom
 file **replaces**, rather than merges with, the default. XML DTDs are prohibited.
 The configuration is recorded inside the manifest for reproducibility.
+
+Use [`config\data-model.xml`](config/data-model.xml) to export model descriptors,
+tables and extensions, views, data entities, EDTs, and enums with their fields,
+relations, indexes, and data sources. It excludes other artifact paths, including
+classes, forms, security objects, labels, and resources, and defines no source-code
+datasets. Included XML files are still preserved byte-for-byte and expanded into
+`xml_nodes`; if an included table/view/entity file embeds X++ methods or source,
+that content remains in the raw artifact and XML nodes. This profile therefore
+excludes code-oriented artifacts, but cannot guarantee source-free output.
 
 - `exclude pattern="..."`: case-insensitive regular expressions over the complete
   source-relative path, normalized to `/`. The default excludes `bin`, `obj`,

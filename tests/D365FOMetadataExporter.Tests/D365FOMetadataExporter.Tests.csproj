@@ -19,6 +19,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\D365FOMetadataExporter\D365FOMetadataExporter.csproj" />
     <ProjectReference Include="..\..\src\D365FOMetadataExporter.Cli\D365FOMetadataExporter.Cli.csproj" ReferenceOutputAssembly="false" />
+    <None Include="..\..\config\data-model.xml" Link="config\data-model.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="CopyCliForIntegrationTests" AfterTargets="Build">

@@ -96,6 +96,30 @@ namespace D365FOMetadataExporter.Tests
         }
 
         [Fact]
+        public void DataModelProfileExcludesCodeArtifactsAndKeepsModelProjections()
+        {
+            Put("P/Descriptor/Model.xml", "<AxModelInfo><Name>M</Name><Layer>Usr</Layer></AxModelInfo>");
+            Put("P/M/AxTable/T.xml", @"<AxTable><Name>T</Name><Fields><AxTableField><Name>F</Name></AxTableField></Fields>
+<Methods><Method><Name>run</Name><Source><![CDATA[void run() {}]]></Source></Method></Methods></AxTable>");
+            Put("P/M/AxClass/C.xml", "<AxClass><Name>C</Name><SourceCode><Declaration>class C {}</Declaration></SourceCode></AxClass>");
+            Put("P/M/AxForm/F.xml", "<AxForm><Name>F</Name></AxForm>");
+            var configuration = ExportConfiguration.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "config", "data-model.xml"));
+
+            var result = Export(configuration);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(2, result.Artifacts);
+            Assert.Equal(new[] { "T" }, Read<string>("tables", "name"));
+            Assert.Equal(new[] { "F" }, Read<string>("fields", "name"));
+            Assert.DoesNotContain("P/M/AxClass/C.xml", Read<string>("artifacts", "source_path"));
+            Assert.DoesNotContain("P/M/AxForm/F.xml", Read<string>("artifacts", "source_path"));
+            Assert.False(File.Exists(Path.Combine(Output, "classes.parquet")));
+            Assert.False(File.Exists(Path.Combine(Output, "methods.parquet")));
+            Assert.False(File.Exists(Path.Combine(Output, "forms.parquet")));
+        }
+
+        [Fact]
         public void UnknownMalformedAndBinaryOnlyInputsAreReportedWithoutDataLoss()
         {
             Put("P/M/AxFuture/F.xml", "<AxFuture><Name>F</Name></AxFuture>");

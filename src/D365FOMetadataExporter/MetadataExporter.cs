@@ -115,10 +115,27 @@ namespace D365FOMetadataExporter
         private readonly string output;
         private readonly ExportConfiguration config;
         private readonly ExportResult result;
+        private readonly SHA256 idHasher = SHA256.Create();
         private readonly Dictionary<string, ParquetDataset> datasets = new Dictionary<string, ParquetDataset>();
         private readonly XmlWriter diagnostics;
         private readonly HashSet<string> types = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, long> packages = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        private readonly Column[] artifactChunkColumns =
+        {
+            new Column<string>("artifact_id"), new Column<long>("chunk_index"), new Column<byte[]>("content")
+        };
+        private readonly Column[] artifactColumns =
+        {
+            new Column<string>("artifact_id"), new Column<string>("package"), new Column<string>("model"),
+            new Column<string>("artifact_type"), new Column<string>("name"), new Column<string>("source_path"),
+            new Column<long>("byte_length"), new Column<long>("chunk_count"), new Column<string>("sha256")
+        };
+        private readonly Column[] xmlNodeColumns =
+        {
+            new Column<string>("artifact_id"), new Column<string>("node_id"), new Column<string>("parent_id"),
+            new Column<string>("node_path"), new Column<long>("ordinal"), new Column<string>("expanded_name"),
+            new Column<string>("leaf_value")
+        };
         private long excluded;
         private bool closed;
 
@@ -147,7 +164,8 @@ namespace D365FOMetadataExporter
             foreach (var path in Files(input, input))
             {
                 var relative = path.Substring(input.Length + 1).Replace('\\', '/');
-                var package = relative.Contains("/") ? relative.Split('/')[0] : null;
+                var separator = relative.IndexOf('/');
+                var package = separator >= 0 ? relative.Substring(0, separator) : null;
                 if (package != null && !packages.ContainsKey(package)) packages.Add(package, 0);
                 if (config.Exclusions.Any(regex => regex.IsMatch(relative)))
                 {
@@ -236,8 +254,7 @@ namespace D365FOMetadataExporter
 
         private void Preserve(Stream stream, string relative, string id, string package, string model, string type)
         {
-            var chunks = Dataset("artifact_chunks", new Column<string>("artifact_id"),
-                new Column<long>("chunk_index"), new Column<byte[]>("content"));
+            var chunks = Dataset("artifact_chunks", artifactChunkColumns);
             long length = 0, index = 0;
             string hash;
             using (var sha = SHA256.Create())
@@ -255,10 +272,7 @@ namespace D365FOMetadataExporter
                 sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
                 hash = Hex(sha.Hash);
             }
-            Dataset("artifacts", new Column<string>("artifact_id"), new Column<string>("package"),
-                new Column<string>("model"), new Column<string>("artifact_type"), new Column<string>("name"),
-                new Column<string>("source_path"), new Column<long>("byte_length"),
-                new Column<long>("chunk_count"), new Column<string>("sha256"))
+            Dataset("artifacts", artifactColumns)
                 .Add(id, package, model, type, Path.GetFileNameWithoutExtension(relative), relative, length, index, hash);
         }
 
@@ -278,55 +292,77 @@ namespace D365FOMetadataExporter
             var root = document.Root;
             if (root == null) return;
             var identities = new Dictionary<XElement, NodeIdentity>();
-            var stack = new Stack<Tuple<XElement, string, string, long>>();
-            stack.Push(Tuple.Create(root, "/0", artifact, 0L));
-            var nodes = Dataset("xml_nodes", new Column<string>("artifact_id"), new Column<string>("node_id"),
-                new Column<string>("parent_id"), new Column<string>("node_path"), new Column<long>("ordinal"),
-                new Column<string>("expanded_name"), new Column<string>("leaf_value"));
+            var stack = new Stack<NodeWorkItem>();
+            stack.Push(new NodeWorkItem(root, "/0", artifact, 0L));
+            var nodes = Dataset("xml_nodes", xmlNodeColumns);
             while (stack.Count > 0)
             {
                 var item = stack.Pop();
-                var element = item.Item1;
-                var identity = new NodeIdentity { Path = item.Item2, Id = Id(artifact + item.Item2),
-                    ParentId = item.Item3, Ordinal = item.Item4 };
+                var element = item.Element;
+                var identity = new NodeIdentity
+                {
+                    Path = item.Path,
+                    Id = Id(artifact + item.Path),
+                    ParentId = item.ParentId,
+                    Ordinal = item.Ordinal
+                };
                 identities.Add(element, identity);
                 nodes.Add(artifact, identity.Id, identity.ParentId, identity.Path, identity.Ordinal,
                     element.Name.ToString(), element.HasElements ? null : element.Value);
                 var children = element.Elements().ToArray();
                 for (var index = children.Length - 1; index >= 0; index--)
-                    stack.Push(Tuple.Create(children[index], item.Item2 + "/" + index, identity.Id, (long)index));
+                    stack.Push(new NodeWorkItem(children[index], item.Path + "/" + index, identity.Id, index));
             }
-            var mappings = config.Datasets.Where(mapping => mapping.ArtifactType.IsMatch(type)).ToArray();
-            if (mappings.Length == 0 && type.StartsWith("Ax", StringComparison.OrdinalIgnoreCase))
-                Warn(relative, "no-typed-mapping", "Preserved raw and XML nodes; no typed dataset is configured.");
-            foreach (var mapping in mappings)
+            var hasMappings = false;
+            foreach (var mapping in config.Datasets)
             {
-                var columns = new List<Column>
-                {
-                    new Column<string>("artifact_id"), new Column<string>("node_id"),
-                    new Column<string>("parent_id"), new Column<string>("node_path"), new Column<long>("ordinal")
-                };
+                if (!mapping.ArtifactType.IsMatch(type)) continue;
+                hasMappings = true;
+                datasets.TryGetValue(mapping.Name, out var dataset);
+                var valueCount = 5;
                 foreach (var column in mapping.Columns)
+                    valueCount += column.Type == "string" ? 1 : 2;
+                Column[] columns = null;
+                if (dataset == null)
                 {
-                    columns.Add(column.Type == "long" ? (Column)new Column<long?>(column.Name) :
-                        column.Type == "bool" ? new Column<bool?>(column.Name) : new Column<string>(column.Name));
-                    if (column.Type != "string") columns.Add(new Column<string>(column.Name + "_raw"));
+                    var schema = new List<Column>
+                    {
+                        new Column<string>("artifact_id"), new Column<string>("node_id"),
+                        new Column<string>("parent_id"), new Column<string>("node_path"), new Column<long>("ordinal")
+                    };
+                    foreach (var column in mapping.Columns)
+                    {
+                        schema.Add(column.Type == "long" ? (Column)new Column<long?>(column.Name) :
+                            column.Type == "bool" ? new Column<bool?>(column.Name) : new Column<string>(column.Name));
+                        if (column.Type != "string") schema.Add(new Column<string>(column.Name + "_raw"));
+                    }
+                    columns = schema.ToArray();
                 }
                 foreach (var selected in (System.Collections.IEnumerable)document.XPathEvaluate(mapping.Select))
                 {
                     if (!(selected is XElement element))
                         throw new FormatException("Dataset XPath must select XML elements: " + mapping.Select);
                     var identity = identities[element];
-                    var values = new List<object> { artifact, identity.Id, identity.ParentId, identity.Path, identity.Ordinal };
+                    var values = new object[valueCount];
+                    values[0] = artifact;
+                    values[1] = identity.Id;
+                    values[2] = identity.ParentId;
+                    values[3] = identity.Path;
+                    values[4] = identity.Ordinal;
+                    var valueIndex = 5;
                     foreach (var column in mapping.Columns)
                     {
                         var raw = SelectValue(element, column.Select);
-                        values.Add(ConvertValue(raw, column.Type, relative, mapping.Name + "." + column.Name));
-                        if (column.Type != "string") values.Add(raw);
+                        values[valueIndex++] = ConvertValue(raw, column.Type, relative, mapping.Name + "." + column.Name);
+                        if (column.Type != "string") values[valueIndex++] = raw;
                     }
-                    Dataset(mapping.Name, columns.ToArray()).Add(values.ToArray());
+                    if (dataset == null)
+                        dataset = Dataset(mapping.Name, columns);
+                    dataset.Add(values);
                 }
             }
+            if (!hasMappings && type.StartsWith("Ax", StringComparison.OrdinalIgnoreCase))
+                Warn(relative, "no-typed-mapping", "Preserved raw and XML nodes; no typed dataset is configured.");
         }
 
         private static string SelectValue(XElement element, string expression)
@@ -334,13 +370,21 @@ namespace D365FOMetadataExporter
             var value = element.XPathEvaluate(expression);
             if (!(value is System.Collections.IEnumerable sequence) || value is string)
                 return Convert.ToString(value, CultureInfo.InvariantCulture);
-            var values = sequence.Cast<object>().ToArray();
-            if (values.Length > 1)
-                throw new FormatException("Column XPath matched multiple values: " + expression);
-            if (values.Length == 0) return null;
-            if (values[0] is XElement child) return child.Value;
-            if (values[0] is XAttribute attribute) return attribute.Value;
-            return Convert.ToString(values[0], CultureInfo.InvariantCulture);
+            var iterator = sequence.GetEnumerator();
+            try
+            {
+                if (!iterator.MoveNext()) return null;
+                var selected = iterator.Current;
+                if (iterator.MoveNext())
+                    throw new FormatException("Column XPath matched multiple values: " + expression);
+                if (selected is XElement child) return child.Value;
+                if (selected is XAttribute attribute) return attribute.Value;
+                return Convert.ToString(selected, CultureInfo.InvariantCulture);
+            }
+            finally
+            {
+                (iterator as IDisposable)?.Dispose();
+            }
         }
 
         private object ConvertValue(string raw, string type, string path, string column)
@@ -350,8 +394,11 @@ namespace D365FOMetadataExporter
                 return number;
             if (type == "bool")
             {
-                if (new[] { "true", "yes", "1" }.Contains(raw.Trim(), StringComparer.OrdinalIgnoreCase)) return true;
-                if (new[] { "false", "no", "0" }.Contains(raw.Trim(), StringComparer.OrdinalIgnoreCase)) return false;
+                var value = raw.Trim();
+                if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase) || value == "1") return true;
+                if (string.Equals(value, "false", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(value, "no", StringComparison.OrdinalIgnoreCase) || value == "0") return false;
             }
             Warn(path, "invalid-typed-value", column + ": raw value preserved; typed value is null.");
             return null;
@@ -367,12 +414,19 @@ namespace D365FOMetadataExporter
             diagnostics.WriteEndElement();
         }
 
-        private static string Id(string value)
-        {
-            using (var sha = SHA256.Create()) return Hex(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(value)));
-        }
+        private string Id(string value) => Hex(idHasher.ComputeHash(System.Text.Encoding.UTF8.GetBytes(value)));
 
-        private static string Hex(byte[] value) => BitConverter.ToString(value).Replace("-", "").ToLowerInvariant();
+        private static string Hex(byte[] value)
+        {
+            const string digits = "0123456789abcdef";
+            var characters = new char[value.Length * 2];
+            for (var index = 0; index < value.Length; index++)
+            {
+                characters[index * 2] = digits[value[index] >> 4];
+                characters[index * 2 + 1] = digits[value[index] & 15];
+            }
+            return new string(characters);
+        }
 
         private void CloseDatasets()
         {
@@ -392,12 +446,32 @@ namespace D365FOMetadataExporter
             try { CloseDatasets(); }
             finally
             {
-                diagnostics.WriteEndElement();
-                diagnostics.Dispose();
+                try { idHasher.Dispose(); }
+                finally
+                {
+                    diagnostics.WriteEndElement();
+                    diagnostics.Dispose();
+                }
             }
         }
 
-        private sealed class NodeIdentity
+        private struct NodeWorkItem
+        {
+            internal readonly XElement Element;
+            internal readonly string Path;
+            internal readonly string ParentId;
+            internal readonly long Ordinal;
+
+            internal NodeWorkItem(XElement element, string path, string parentId, long ordinal)
+            {
+                Element = element;
+                Path = path;
+                ParentId = parentId;
+                Ordinal = ordinal;
+            }
+        }
+
+        private struct NodeIdentity
         {
             internal string Id;
             internal string ParentId;
